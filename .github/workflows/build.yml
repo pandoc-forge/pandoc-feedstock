@@ -119,7 +119,15 @@ jobs:
 
       - name: Build pandoc
         if: runner.os != 'Linux'
-        run: bash scripts/build-native.sh pandoc-src dist/pandoc
+        run: |
+          # On Windows, ghc-pkg can briefly lose access to package.cache
+          # during parallel installs. Retry that failure once, serially.
+          log="$RUNNER_TEMP/native-build.log"
+          if bash scripts/build-native.sh pandoc-src dist/pandoc 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          [[ $RUNNER_OS == Windows ]] && grep -Fq "package.cache: you don't have permission to modify this file" "$log" || exit 1
+          CABALOPTS=-j1 bash scripts/build-native.sh pandoc-src dist/pandoc
 
       # pandoc-crossref reuses the pandoc library just built. Its failure
       # doesn't stop pandoc being packaged; upload-release then leaves it out.
