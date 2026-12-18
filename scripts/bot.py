@@ -518,11 +518,11 @@ def check_pandoc(branch):
 
     # Downstream pins that, once main moves on, no branch would satisfy
     old_series = ".".join(old.split(".")[:2])
-    for pins, pkgs in sorted(unbuilt_pins(built_versions() - {old} | {new})
-                             .items()):
-        if any(satisfies(old, p) for p in pins):
+    missing = unbuilt_pins(built_versions() - {old} | {new})
+    for alternatives, pkgs in sorted(missing.items()):
+        if any(satisfies(old, p) for p in alternatives):
             review.append(f"**On conda-forge, the newest {', '.join(sorted(pkgs))} "
-                          f"depends on `pandoc {' | '.join(pins)}`**, which "
+                          f"depends on `pandoc {' | '.join(alternatives)}`**, which "
                           f"only {old} satisfies: branch `v{old_series}.x` "
                           "from `main` before merging.")
             labels.append("needs-branch")
