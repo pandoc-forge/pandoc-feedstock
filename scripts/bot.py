@@ -480,10 +480,11 @@ def check_pandoc(branch):
             apis.append(run("bash", "scripts/pandoc-api-version.sh", src))
         if apis[0] != apis[1]:
             review.append(f"**pandoc API {apis[0]} → {apis[1]}.** `pandoc-api` "
-                          f"follows by itself, but every filter in "
-                          f"pandoc-forge/filters must be checked against "
-                          f"{new} and rebuilt with `pandoc_api: {apis[1]}` "
-                          "(variants.yaml) once it is released.")
+                          f"follows automatically. In pandoc-forge/filters, test "
+                          f"{new} alongside the supported older engines. Check "
+                          "JSON round trips and Lua compatibility before widening "
+                          "the API range in variants.yaml. Bump build numbers "
+                          "for changed dependencies and release libraries first.")
             labels.append("pandoc-api")
 
         # The rest of upstream's diff that can need work here

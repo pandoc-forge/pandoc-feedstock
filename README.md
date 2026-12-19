@@ -21,9 +21,9 @@ pandoc-crossref warns whenever it runs through a pandoc other than the one it wa
 
 ## pandoc-api
 
-This works like conda-forge's `python_abi`. Each `pandoc` and `pandoc-wasm` depends on the `pandoc-api` version it speaks, and `pandoc-api` only allows pandoc-forge builds of pandoc (`run_constraints: pandoc * *pandoc_forge*`). `pandoc-api` also constrains `pandoc-wasm` the same way. An environment therefore has one pandoc API, which all its engines speak and all its filters target. A JSON filter depends on `pandoc` and `pandoc-api 1.23.*`, and gets a pandoc-forge pandoc whose JSON AST it can read. A Lua filter runs on either engine, so it depends on `pandoc-api 1.23.*` only, and the environment chooses the engine. If a higher-priority channel supplies pandoc instead, the solve fails rather than mixing builds.
+This works like conda-forge's `python_abi`. Each `pandoc` and `pandoc-wasm` depends on the `pandoc-api` version it speaks, and `pandoc-api` only allows pandoc-forge builds of pandoc (`run_constraints: pandoc * *pandoc_forge*`). `pandoc-api` also constrains `pandoc-wasm` the same way. An environment therefore has one pandoc API, which all its engines speak and all its filters target. A JSON filter depends on `pandoc` and `pandoc-api >=1.23,<1.25`, and gets a pandoc-forge pandoc whose JSON AST it can read. A Lua filter runs on either engine, so it depends on `pandoc-api >=1.23,<1.25` only, and the environment chooses the engine. If a higher-priority channel supplies pandoc instead, the solve fails rather than mixing builds.
 
-CI reads the version from the `pandoc-types` bound in the tag's `pandoc.cabal` (`scripts/pandoc-api-version.sh`), so no one maintains the mapping. Every branch builds the same `pandoc-api`, and uploads skip the copies that already exist.
+CI reads the version from the `pandoc-types` bound in the tag's `pandoc.cabal` (`scripts/pandoc-api-version.sh`), so no one maintains the mapping. Each branch builds the matching `pandoc-api`, and uploads skip the copies that already exist.
 
 Since every environment with an engine or a filter has `pandoc-api`, its activation scripts (`sh`, `bat` and `ps1`) add the environment's `share/pandoc` to the front of `PANDOC_DATA_DIRS`, and deactivation takes it out again. pandoc 3.14 and later search those directories after the user data directory, so a Lua filter installed in `share/pandoc/filters` works by name, `pandoc -L amsthm.lua`, as do templates and other data files installed there. Older pandoc ignores the variable, and needs the full path (`-L "$CONDA_PREFIX/share/pandoc/filters/amsthm.lua"`). Each job packages `pandoc-api` and the upload keeps one copy, so `.gitattributes` fixes the scripts' line endings.
 
@@ -81,7 +81,7 @@ What changed upstream decides the work, so this list is a starting point, not a 
    - `CROSSREF_TAG`: the newest tag whose `pandoc` bounds admit the new version. If none does yet, keep the newest tag and add `patches/pandoc-crossref/<tag>/*.patch` relaxing its bounds (`pandoc-crossref.cabal` and `package.yaml`). crossref's test suites decide whether it ships.
    - Reset `PANDOC_BUILD_NUMBER`, `PANDOC_WASM_BUILD_NUMBER` and `CROSSREF_BUILD_NUMBER` to 0.
 3. **Things in the upstream diff to look at:**
-   - the `pandoc-types` bound in `pandoc.cabal`: a new major.minor means a new `pandoc-api` version, and filters need rebuilding against it;
+   - the `pandoc-types` bound in `pandoc.cabal`: a new major.minor means a new `pandoc-api` version, so test filter compatibility before extending their supported API ranges;
    - cabal flags (`embed_data_files`, `http`, `lua`, `server`) and their defaults: `scripts/cabal-opts.sh` sets them explicitly;
    - `cabal.project`, especially the `wasm32` section and its `source-repository-package` forks;
    - `flake.lock`: its ghc-wasm-meta revision is the wasm toolchain;
