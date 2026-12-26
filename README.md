@@ -6,7 +6,7 @@ Builds [pandoc](https://pandoc.org) from source for the `pandoc-forge` conda cha
 |---|---|---|
 | `pandoc` | linux-64, linux-aarch64, osx-64, osx-arm64, win-64 | `pandoc` (plus `pandoc-lua` and `pandoc-server` symlinks on Unix) and its man pages. Statically linked on Linux, with data files embedded and `+lua +server +http` |
 | `pandoc-wasm` | noarch | `share/pandoc-wasm/pandoc.wasm`, a WASI module |
-| `pandoc-crossref` | same as `pandoc` | `pandoc-crossref`, statically linked against the same pandoc library as the `pandoc` binary, and pinned to that exact pandoc (`pandoc ==3.12 *pandoc_forge*`). Build strings name the pandoc version, e.g. `pandoc3_12_pandoc_forge_0` |
+| `pandoc-crossref` | same as `pandoc` | `pandoc-crossref`, statically linked against the same pandoc library as the `pandoc` binary, and pinned to that exact pandoc (`pandoc ==3.12 *pandoc_forge*`). Build strings name the pandoc version, e.g. `pandoc3_12_pandoc_forge_0`, and build numbers start with it (see below) |
 | `pandoc-api` | noarch | Activation scripts that add the environment's `share/pandoc` to `PANDOC_DATA_DIRS`. Its version is the pandoc API version (pandoc-types major.minor, e.g. `1.23`) |
 
 ## pandoc-crossref
@@ -16,6 +16,8 @@ pandoc-crossref is built right after pandoc in the same job, by `scripts/build-c
 pandoc-crossref's own test suites (`test-pandoc-crossref` and `test-integrative`, with the flaky tests enabled as in upstream's CI) run in the same job against that pandoc library, and a failure fails the build.
 
 When no pandoc-crossref tag admits a new pandoc yet, `CROSSREF_TAG` stays at the newest tag, and CI applies our patches in `patches/pandoc-crossref/<tag>/`, which relax its `pandoc` bounds. Such a build is released only if crossref's test suites all pass against the new pandoc. If a test fails only because pandoc's output changed (not because of a crossref bug), list it in `patches/pandoc-crossref/<tag>/skip-pandoc-<pandoc version>.txt` with the reason, and it is skipped for that pandoc only. Once upstream tags a release that admits the new pandoc, switch `CROSSREF_TAG` to it and drop the patches.
+
+The same pandoc-crossref version is built against several pandocs, and between those builds the solver takes the highest build number, which so decides the pandoc. The recipe therefore puts the pandoc version in front of `CROSSREF_BUILD_NUMBER`: two digits for each of its four parts, then two for the fix, so pandoc 3.15 with fix 1 is build number `315000001`, and 3.9.0.2 with fix 0 is `309000200`. A newer pandoc then wins whatever is fixed on a maintenance branch, and no branch needs to know another's numbers. The build string keeps the small number (`pandoc3_15_pandoc_forge_1`). On a PR, `scripts/check-crossref-solve.py` checks that asking for `pandoc-crossref` alone gives the newest pandoc.
 
 pandoc-crossref warns whenever it runs through a pandoc other than the one it was compiled with, and its test checks that there is no such warning. A pandoc-crossref failure doesn't stop pandoc being packaged. Releases include pandoc-crossref only if it built on all five platforms.
 
