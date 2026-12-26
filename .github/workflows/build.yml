@@ -191,6 +191,18 @@ jobs:
           echo "::error::pandoc-crossref did not build, pass its tests or package; see the crossref steps above"
           exit 1
 
+      # Its build numbers decide which pandoc a solver picks. They are the
+      # same on every platform, so one job checks them.
+      - name: Set up pixi
+        if: github.event_name == 'pull_request' && matrix.subdir == 'linux-64'
+        uses: prefix-dev/setup-pixi@v0.11.4
+        with:
+          run-install: false
+
+      - name: Check that pandoc-crossref brings the newest pandoc
+        if: github.event_name == 'pull_request' && matrix.subdir == 'linux-64'
+        run: python3 scripts/check-crossref-solve.py --dev "${{ vars.PREFIX_DEV_CHANNEL || 'pandoc-forge/dev' }}" output
+
   wasm:
     name: pandoc-wasm
     if: inputs.channel != 'pandoc-forge'
