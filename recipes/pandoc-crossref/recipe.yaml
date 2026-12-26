@@ -11,7 +11,8 @@
 context:
   version: ${{ env.get("CROSSREF_VERSION") }}
   pandoc_version: ${{ env.get("PANDOC_VERSION") }}
-  build_number: ${{ env.get("CROSSREF_BUILD_NUMBER") }}
+  fix: ${{ env.get("CROSSREF_BUILD_NUMBER") }}
+  v: ${{ (pandoc_version ~ ".0.0.0") | split(".") }}
 
 package:
   name: pandoc-crossref
@@ -22,8 +23,15 @@ source:
   use_gitignore: false
 
 build:
-  number: ${{ build_number }}
-  string: pandoc${{ pandoc_version | replace(".", "_") }}_pandoc_forge_${{ build_number }}
+  # Between builds of one pandoc-crossref version the solver takes the highest
+  # number, and that decides the pandoc, so a newer pandoc has to outrank every
+  # packaging fix for an older one. Hence two digits for each of the pandoc
+  # version's four parts, then two for CROSSREF_BUILD_NUMBER: 3.15 with fix 1
+  # is 315000001, 3.9.0.2 with fix 0 is 309000200.
+  number: ${{ (((v[0] | int * 100 + v[1] | int) * 100 + v[2] | int) * 100 + v[3] | int) * 100 + fix | int }}
+  # The string keeps the small number, which scripts/promote.py looks for. Not
+  # called build_number: rattler-build sets that to the number above here.
+  string: pandoc${{ pandoc_version | replace(".", "_") }}_pandoc_forge_${{ fix }}
   script:
     - if: unix
       then:
