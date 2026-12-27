@@ -480,10 +480,11 @@ def check_pandoc(branch):
             apis.append(run("bash", "scripts/pandoc-api-version.sh", src))
         if apis[0] != apis[1]:
             review.append(f"**pandoc API {apis[0]} → {apis[1]}.** `pandoc-api` "
-                          f"follows by itself, but every filter in "
-                          f"pandoc-forge/filters must be checked against "
-                          f"{new} and rebuilt with `pandoc_api: {apis[1]}` "
-                          "(variants.yaml) once it is released.")
+                          f"follows automatically. In pandoc-forge/filters, test "
+                          f"{new} alongside the supported older engines. Check "
+                          "JSON round trips and Lua compatibility before widening "
+                          "the API range in variants.yaml. Bump build numbers "
+                          "for changed dependencies and release libraries first.")
             labels.append("pandoc-api")
 
         # The rest of upstream's diff that can need work here
@@ -518,11 +519,11 @@ def check_pandoc(branch):
 
     # Downstream pins that, once main moves on, no branch would satisfy
     old_series = ".".join(old.split(".")[:2])
-    for pins, pkgs in sorted(unbuilt_pins(built_versions() - {old} | {new})
-                             .items()):
-        if any(satisfies(old, p) for p in pins):
+    missing = unbuilt_pins(built_versions() - {old} | {new})
+    for alternatives, pkgs in sorted(missing.items()):
+        if any(satisfies(old, p) for p in alternatives):
             review.append(f"**On conda-forge, the newest {', '.join(sorted(pkgs))} "
-                          f"depends on `pandoc {' | '.join(pins)}`**, which "
+                          f"depends on `pandoc {' | '.join(alternatives)}`**, which "
                           f"only {old} satisfies: branch `v{old_series}.x` "
                           "from `main` before merging.")
             labels.append("needs-branch")
