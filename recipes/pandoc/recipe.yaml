@@ -49,7 +49,7 @@ tests:
           - echo '# Hello' | pandoc -t html | grep -q '<h1 id="hello">Hello</h1>'
           - pandoc-lua -e 'assert(tostring(pandoc.types.Version(PANDOC_VERSION)) == "${{ version }}")'
           - pandoc-server --version
-          - echo | pandoc -t json | grep -q '"pandoc-api-version":\[${{ api_version | replace(".", ",") }},'
+          - echo | pandoc -t json | grep -q '"pandoc-api-version":\[${{ api_version | replace(".", ",") }}[],]'
   # pandoc 3.14 and later search PANDOC_DATA_DIRS, which pandoc-api's
   # activation points at the environment's share/pandoc: a Lua filter
   # installed in share/pandoc/filters is found by name. It's moved there, so
