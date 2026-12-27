@@ -6,7 +6,7 @@ Builds [pandoc](https://pandoc.org) from source for the `pandoc-forge` conda cha
 |---|---|---|
 | `pandoc` | linux-64, linux-aarch64, osx-64, osx-arm64, win-64 | `pandoc` (plus `pandoc-lua` and `pandoc-server` symlinks on Unix) and its man pages. Statically linked on Linux, with data files embedded and `+lua +server +http` |
 | `pandoc-wasm` | noarch | `share/pandoc-wasm/pandoc.wasm`, a WASI module |
-| `pandoc-crossref` | same as `pandoc` | `pandoc-crossref`, statically linked against the same pandoc library as the `pandoc` binary, and pinned to that exact pandoc (`pandoc ==3.12 *pandoc_forge*`). Build strings name the pandoc version, e.g. `pandoc3_12_pandoc_forge_0` |
+| `pandoc-crossref` | same as `pandoc` | `pandoc-crossref`, statically linked against the same pandoc library as the `pandoc` binary, and pinned to that exact pandoc (`pandoc ==3.12 *pandoc_forge*`). Build strings name the pandoc version, e.g. `pandoc3_12_pandoc_forge_0`, and build numbers start with it (see below) |
 | `pandoc-api` | noarch | Activation scripts that add the environment's `share/pandoc` to `PANDOC_DATA_DIRS`. Its version is the pandoc API version (pandoc-types major.minor, e.g. `1.23`) |
 
 ## pandoc-crossref
@@ -17,13 +17,15 @@ pandoc-crossref's own test suites (`test-pandoc-crossref` and `test-integrative`
 
 When no pandoc-crossref tag admits a new pandoc yet, `CROSSREF_TAG` stays at the newest tag, and CI applies our patches in `patches/pandoc-crossref/<tag>/`, which relax its `pandoc` bounds. Such a build is released only if crossref's test suites all pass against the new pandoc. If a test fails only because pandoc's output changed (not because of a crossref bug), list it in `patches/pandoc-crossref/<tag>/skip-pandoc-<pandoc version>.txt` with the reason, and it is skipped for that pandoc only. Once upstream tags a release that admits the new pandoc, switch `CROSSREF_TAG` to it and drop the patches.
 
+The same pandoc-crossref version is built against several pandocs, and between those builds the solver takes the highest build number, which so decides the pandoc. The recipe therefore puts the pandoc version in front of `CROSSREF_BUILD_NUMBER`: two digits for each of its four parts, then two for the fix, so pandoc 3.15 with fix 1 is build number `315000001`, and 3.9.0.2 with fix 0 is `309000200`. A newer pandoc then wins whatever is fixed on a maintenance branch, and no branch needs to know another's numbers. The build string keeps the small number (`pandoc3_15_pandoc_forge_1`). On a PR, `scripts/check-crossref-solve.py` checks that asking for `pandoc-crossref` alone gives the newest pandoc.
+
 pandoc-crossref warns whenever it runs through a pandoc other than the one it was compiled with, and its test checks that there is no such warning. A pandoc-crossref failure doesn't stop pandoc being packaged. Releases include pandoc-crossref only if it built on all five platforms.
 
 ## pandoc-api
 
-This works like conda-forge's `python_abi`. Each `pandoc` and `pandoc-wasm` depends on the `pandoc-api` version it speaks, and `pandoc-api` only allows pandoc-forge builds of pandoc (`run_constraints: pandoc * *pandoc_forge*`). `pandoc-api` also constrains `pandoc-wasm` the same way. An environment therefore has one pandoc API, which all its engines speak and all its filters target. A JSON filter depends on `pandoc` and `pandoc-api 1.23.*`, and gets a pandoc-forge pandoc whose JSON AST it can read. A Lua filter runs on either engine, so it depends on `pandoc-api 1.23.*` only, and the environment chooses the engine. If a higher-priority channel supplies pandoc instead, the solve fails rather than mixing builds.
+This works like conda-forge's `python_abi`. Each `pandoc` and `pandoc-wasm` depends on the `pandoc-api` version it speaks, and `pandoc-api` only allows pandoc-forge builds of pandoc (`run_constraints: pandoc * *pandoc_forge*`). `pandoc-api` also constrains `pandoc-wasm` the same way. An environment therefore has one pandoc API, which all its engines speak and all its filters target. A JSON filter depends on `pandoc` and `pandoc-api >=1.23,<1.25`, and gets a pandoc-forge pandoc whose JSON AST it can read. A Lua filter runs on either engine, so it depends on `pandoc-api >=1.23,<1.25` only, and the environment chooses the engine. If a higher-priority channel supplies pandoc instead, the solve fails rather than mixing builds.
 
-CI reads the version from the `pandoc-types` bound in the tag's `pandoc.cabal` (`scripts/pandoc-api-version.sh`), so no one maintains the mapping. Every branch builds the same `pandoc-api`, and uploads skip the copies that already exist.
+CI reads the version from the `pandoc-types` bound in the tag's `pandoc.cabal` (`scripts/pandoc-api-version.sh`), so no one maintains the mapping. Each branch builds the matching `pandoc-api`, and uploads skip the copies that already exist.
 
 Since every environment with an engine or a filter has `pandoc-api`, its activation scripts (`sh`, `bat` and `ps1`) add the environment's `share/pandoc` to the front of `PANDOC_DATA_DIRS`, and deactivation takes it out again. pandoc 3.14 and later search those directories after the user data directory, so a Lua filter installed in `share/pandoc/filters` works by name, `pandoc -L amsthm.lua`, as do templates and other data files installed there. Older pandoc ignores the variable, and needs the full path (`-L "$CONDA_PREFIX/share/pandoc/filters/amsthm.lua"`). Each job packages `pandoc-api` and the upload keeps one copy, so `.gitattributes` fixes the scripts' line endings.
 
@@ -81,7 +83,7 @@ What changed upstream decides the work, so this list is a starting point, not a 
    - `CROSSREF_TAG`: the newest tag whose `pandoc` bounds admit the new version. If none does yet, keep the newest tag and add `patches/pandoc-crossref/<tag>/*.patch` relaxing its bounds (`pandoc-crossref.cabal` and `package.yaml`). crossref's test suites decide whether it ships.
    - Reset `PANDOC_BUILD_NUMBER`, `PANDOC_WASM_BUILD_NUMBER` and `CROSSREF_BUILD_NUMBER` to 0.
 3. **Things in the upstream diff to look at:**
-   - the `pandoc-types` bound in `pandoc.cabal`: a new major.minor means a new `pandoc-api` version, and filters need rebuilding against it;
+   - the `pandoc-types` bound in `pandoc.cabal`: a new major.minor means a new `pandoc-api` version, so test filter compatibility before extending their supported API ranges;
    - cabal flags (`embed_data_files`, `http`, `lua`, `server`) and their defaults: `scripts/cabal-opts.sh` sets them explicitly;
    - `cabal.project`, especially the `wasm32` section and its `source-repository-package` forks;
    - `flake.lock`: its ghc-wasm-meta revision is the wasm toolchain;
